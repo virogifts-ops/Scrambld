@@ -79,11 +79,11 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 <section class="panel active" id="panelType">
   <div class="readout" id="readout"></div>
   <div class="pad" id="pad"></div>
-  <p class="version">Version 3</p>
+  <p class="version">Version 4</p>
 </section>
 <div class="voicemail" id="voicemail" hidden aria-live="polite">
   <div class="record-dot" id="recordDot" hidden></div>
-  <h2 id="voicemailTitle">Please leave your message after the tone.</h2>
+  <h2 id="voicemailTitle">Calling…</h2>
   <p id="voicemailStatus"> </p>
   <button class="btn" id="hangup" hidden>End call</button>
 </div>
@@ -222,51 +222,88 @@ function beep(){
   } catch(e) {}
 }
 let callId = 0;
+const RINGS = 2, RING_EVERY = 3;
+function ring(){
+  if (!callAudio) return;
+  try {
+    // UK ringing tone: two short bursts, then a pause
+    for (let r = 0; r < RINGS; r++) {
+      [0, 0.6].forEach(offset => {
+        const start = callAudio.currentTime + 0.05 + r * RING_EVERY + offset;
+        const gain = callAudio.createGain();
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+        gain.gain.setValueAtTime(0.12, start + 0.38);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.4);
+        gain.connect(callAudio.destination);
+        [400, 450].forEach(freq => {
+          const osc = callAudio.createOscillator();
+          osc.frequency.value = freq;
+          osc.connect(gain);
+          osc.start(start);
+          osc.stop(start + 0.4);
+        });
+      });
+    }
+  } catch(e) {}
+}
+let greetingTimer = null, ringTimer = null;
 function startVoicemail(){
   const id = ++callId;
   let started = false;
+  clearTimeout(ringTimer); clearTimeout(greetingTimer);
+  // Lets iPhone play the sounds even with the silent switch on
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
   try {
     if (callAudio) callAudio.close().catch(()=>{});
     callAudio = new (window.AudioContext || window.webkitAudioContext)();
     callAudio.resume().catch(()=>{});
   } catch(e) { callAudio = null; }
+  const speech = 'speechSynthesis' in window;
+  if (speech) {
+    // iPhone only allows speech that was started by a tap, so unlock it now
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
+  }
   voicemail.hidden = false;
   recordDot.hidden = true;
-  hangup.hidden = true;
-  voicemailTitle.textContent = 'Please leave your message after the tone.';
+  hangup.hidden = false;
+  voicemailTitle.textContent = 'Calling…';
   voicemailStatus.textContent = ' ';
   const beginRecording = () => {
     if (started || id !== callId) return;
     started = true;
+    clearTimeout(greetingTimer);
     beep();
     setTimeout(() => {
       if (id !== callId) return;
       voicemailTitle.textContent = 'Recording…';
       voicemailStatus.textContent = 'You can put the phone down now.';
       recordDot.hidden = false;
-      hangup.hidden = false;
     }, 360);
   };
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
+  ring();
+  ringTimer = setTimeout(() => {
+    if (id !== callId) return;
+    voicemailTitle.textContent = 'Voicemail';
+    if (!speech) { beginRecording(); return; }
     const greeting = new SpeechSynthesisUtterance('Please leave your message after the tone.');
+    greeting.lang = 'en-GB';
     greeting.rate = 0.92;
     greeting.onend = beginRecording;
     greeting.onerror = beginRecording;
     window.speechSynthesis.speak(greeting);
-    // Fallback in case speech synthesis does not report completion.
-    setTimeout(() => {
-      if (started || id !== callId) return;
+    greetingTimer = setTimeout(() => {
+      if (id !== callId) return;
       window.speechSynthesis.cancel();
       beginRecording();
-    }, 5000);
-  } else {
-    voicemailStatus.textContent = ' ';
-    setTimeout(beginRecording, 1800);
-  }
+    }, 6000);
+  }, RINGS * RING_EVERY * 1000 - 1000);
 }
 function endVoicemail(){
   callId++;
+  clearTimeout(ringTimer); clearTimeout(greetingTimer);
+  if (navigator.audioSession) navigator.audioSession.type = 'auto';
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   if (callAudio) { callAudio.close().catch(()=>{}); callAudio = null; }
   voicemail.hidden = true;
