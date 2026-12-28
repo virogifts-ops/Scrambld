@@ -85,10 +85,7 @@ function typeDigit(d){
   } else {
     append(sym(), true);
     scrambled++;
-    if (scrambled >= 10) {
-      setTimeout(() => { readout.style.opacity = '0'; }, 400);
-      setTimeout(resetType, 900);
-    }
+    // Keep the full scrambled number visible until the user clears it.
   }
   buzz(8);
 }
