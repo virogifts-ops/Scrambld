@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0d">
 <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -10,7 +10,7 @@
 <title>Scrambld</title>
 <style>
 :root{--bg:#0b0b0d;--surface:#16161a;--line:#26262c;--text:#ececed;--muted:#8b8b93;--accent:#ff6b6b}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100dvh;padding:20px 16px calc(20px + env(safe-area-inset-bottom));user-select:none;overflow-x:hidden}
 h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px;font-weight:600}
@@ -130,7 +130,7 @@ KEYS.forEach(item => {
   b.setAttribute('aria-label', item.action === 'backspace' ? 'Backspace' : item.key);
   b.addEventListener('click', () => {
     if (item.action === 'backspace') removeLast();
-    else if (/^\\d$/.test(item.key)) typeDigit(item.key);
+    else if (/^[0-9]$/.test(item.key)) typeDigit(item.key);
     else buzz(8);
   });
   pad.appendChild(b);
