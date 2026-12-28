@@ -13,9 +13,9 @@
       "purpose": "any"
     },
     {
-      "src": "/scrambld-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/scrambld-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
