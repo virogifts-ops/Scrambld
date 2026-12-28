@@ -138,7 +138,7 @@ KEYS.forEach(item => {
 const callButton = document.createElement('button');
 callButton.type = 'button';
 callButton.className = 'call';
-callButton.innerHTML = '<span aria-hidden="true">☎</span><span>Call</span>';
+callButton.textContent = 'Call';
 callButton.addEventListener('click', startVoicemail);
 pad.appendChild(callButton);
 
