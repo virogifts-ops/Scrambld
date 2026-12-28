@@ -28,8 +28,8 @@ h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px
 .pad button{min-height:66px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:16px;font:inherit;font-size:27px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background .1s,transform .07s}
 .pad button:active{background:#232329;transform:scale(.96)}
 .pad button .letters{font-size:9px;letter-spacing:.18em;color:var(--muted);font-weight:600}
-.pad button.ghost{font-size:17px;color:var(--muted)}
-.pad button.call{grid-column:1/-1;min-height:58px;border:0;border-radius:999px;background:#278653;color:white;font-size:16px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;flex-direction:row;gap:10px}
+.pad button.ghost{font-size:17px;color:var(--muted);grid-column:3}
+.pad button.call{grid-column:2;justify-self:center;width:66px;height:66px;min-height:66px;padding:0;aspect-ratio:1;border:0;border-radius:50%;background:#278653;color:white;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;flex-direction:row;gap:0}
 .pad button.call:active{background:#1e7044}
 .voicemail{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;gap:16px}
 .voicemail[hidden]{display:none}
