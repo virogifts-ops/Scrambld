@@ -62,8 +62,11 @@ h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px
 const $ = id => document.getElementById(id);
 function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms); }
 /* TYPE */
-const SYMS = ['▚','✦','▓','✕','●','◆','▒','⟡','✷','▪','▞','◈'];
-const sym = () => SYMS[Math.floor(Math.random() * SYMS.length)];
+const randomDigit = typed => {
+  // Pick uniformly from the nine digits that are not the one the user entered.
+  const n = Math.floor(Math.random() * 9);
+  return String(n >= Number(typed) ? n + 1 : n);
+};
 const readout = $('readout');
 let step = 0, scrambled = 0;
 function append(ch, isScram){
@@ -75,10 +78,10 @@ function append(ch, isScram){
 function typeDigit(d){
   if (step === 0) {
     if (d === '0') { append('0', false); step = 1; }
-    else { append(sym(), true); }
+    else { append(randomDigit(d), true); }
   } else if (step === 1) {
     if (d === '7') { append('7', false); step = 2; }
-    else { append(sym(), true); step = 0; }
+    else { append(randomDigit(d), true); step = 0; }
   } else {
     append(sym(), true);
     scrambled++;
