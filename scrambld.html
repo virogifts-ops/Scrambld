@@ -28,8 +28,9 @@ h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px
 .pad button{width:66px;height:66px;min-height:66px;aspect-ratio:1;justify-self:center;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:50%;font:inherit;font-size:27px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background .1s,transform .07s}
 .pad button:active{background:#232329;transform:scale(.96)}
 .pad button .letters{font-size:9px;letter-spacing:.18em;color:var(--muted);font-weight:600}
-.pad button.ghost{font-size:17px;color:var(--muted);grid-column:3}
-.pad button.call{grid-column:2;justify-self:center;width:66px;height:66px;min-height:66px;padding:0;aspect-ratio:1;border:0;border-radius:50%;background:#278653;color:white;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;flex-direction:row;gap:0}
+.pad button.ghost{font-size:17px;color:var(--muted)}
+.pad button.clear{font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.pad button.call{justify-self:center;width:66px;height:66px;min-height:66px;padding:0;aspect-ratio:1;border:0;border-radius:50%;background:#278653;color:white;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;flex-direction:row;gap:0}
 .pad button.call:active{background:#1e7044}
 .voicemail{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;gap:16px}
 .voicemail[hidden]{display:none}
@@ -116,8 +117,7 @@ const KEYS = [
   {key:'1',letters:''},{key:'2',letters:'ABC'},{key:'3',letters:'DEF'},
   {key:'4',letters:'GHI'},{key:'5',letters:'JKL'},{key:'6',letters:'MNO'},
   {key:'7',letters:'PQRS'},{key:'8',letters:'TUV'},{key:'9',letters:'WXYZ'},
-  {key:'*',letters:''},{key:'0',letters:'+'},{key:'#',letters:''},
-  {key:'⌫',letters:'BACKSPACE',action:'backspace'}
+  {key:'*',letters:''},{key:'0',letters:'+'},{key:'#',letters:''}
 ];
 const pad = $('pad');
 KEYS.forEach(item => {
@@ -126,21 +126,48 @@ KEYS.forEach(item => {
   b.innerHTML = item.letters
     ? '<span>'+item.key+'</span><span class="letters">'+item.letters+'</span>'
     : item.key;
-  if (item.action === 'backspace') b.className = 'ghost';
-  b.setAttribute('aria-label', item.action === 'backspace' ? 'Backspace' : item.key);
+  b.setAttribute('aria-label', item.key);
   b.addEventListener('click', () => {
-    if (item.action === 'backspace') removeLast();
-    else if (/^[0-9]$/.test(item.key)) typeDigit(item.key);
+    if (/^[0-9]$/.test(item.key)) typeDigit(item.key);
     else buzz(8);
   });
   pad.appendChild(b);
 });
+function addControl(label, className, aria, action){
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = className;
+  b.textContent = label;
+  b.setAttribute('aria-label', aria);
+  b.addEventListener('click', action);
+  pad.appendChild(b);
+}
+addControl('Clear', 'ghost clear', 'Clear', () => { resetType(); buzz(12); });
 const callButton = document.createElement('button');
 callButton.type = 'button';
 callButton.className = 'call';
 callButton.textContent = 'Call';
 callButton.addEventListener('click', startVoicemail);
 pad.appendChild(callButton);
+addControl('⌫', 'ghost', 'Backspace', removeLast);
+
+/* PHYSICAL KEYBOARD */
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!$('panelType').classList.contains('active') || !$('voicemail').hidden) return;
+  if (/^[0-9]$/.test(e.key)) typeDigit(e.key);
+  else if (e.key === 'Backspace') removeLast();
+  else if (e.key === 'Delete' || e.key === 'Escape') resetType();
+  else return;
+  e.preventDefault();
+});
+
+/* NO ZOOM: iOS Safari ignores user-scalable=no */
+['gesturestart','gesturechange','gestureend','dblclick'].forEach(type =>
+  document.addEventListener(type, e => e.preventDefault(), {passive:false}));
+document.addEventListener('touchmove', e => {
+  if (e.touches.length > 1) e.preventDefault();
+}, {passive:false});
 
 const voicemail = $('voicemail');
 const voicemailTitle = $('voicemailTitle');
@@ -150,7 +177,7 @@ const hangup = $('hangup');
 let callAudio = null;
 function beep(){
   try {
-    callAudio = new (window.AudioContext || window.webkitAudioContext)();
+    if (!callAudio) return;
     const osc = callAudio.createOscillator();
     const gain = callAudio.createGain();
     osc.type = 'sine';
@@ -164,15 +191,26 @@ function beep(){
     osc.stop(callAudio.currentTime + 0.24);
   } catch(e) {}
 }
+let callId = 0;
 function startVoicemail(){
+  const id = ++callId;
+  let started = false;
+  try {
+    if (callAudio) callAudio.close().catch(()=>{});
+    callAudio = new (window.AudioContext || window.webkitAudioContext)();
+    callAudio.resume().catch(()=>{});
+  } catch(e) { callAudio = null; }
   voicemail.hidden = false;
   recordDot.hidden = true;
   hangup.hidden = true;
   voicemailTitle.textContent = 'Please leave your message after the tone.';
   voicemailStatus.textContent = ' ';
   const beginRecording = () => {
+    if (started || id !== callId) return;
+    started = true;
     beep();
     setTimeout(() => {
+      if (id !== callId) return;
       voicemailTitle.textContent = 'Recording…';
       voicemailStatus.textContent = 'You can put the phone down now.';
       recordDot.hidden = false;
@@ -188,7 +226,7 @@ function startVoicemail(){
     window.speechSynthesis.speak(greeting);
     // Fallback in case speech synthesis does not report completion.
     setTimeout(() => {
-      if (!recordDot.hidden || voicemail.hidden) return;
+      if (started || id !== callId) return;
       window.speechSynthesis.cancel();
       beginRecording();
     }, 5000);
@@ -198,6 +236,7 @@ function startVoicemail(){
   }
 }
 function endVoicemail(){
+  callId++;
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   if (callAudio) { callAudio.close().catch(()=>{}); callAudio = null; }
   voicemail.hidden = true;
@@ -226,6 +265,7 @@ async function startVoice(e){
   }
   if (!active) { stream.getTracks().forEach(t => t.stop()); stream = null; return; }
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  audioCtx.resume().catch(()=>{});
   const src = audioCtx.createMediaStreamSource(stream);
   analyser = audioCtx.createAnalyser();
   analyser.fftSize = 2048;
