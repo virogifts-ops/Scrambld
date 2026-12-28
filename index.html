@@ -85,7 +85,9 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 .end:active{background:#c62d25}
 .end svg{width:42px;height:42px;fill:#fff}
 #panelVoice .readout{flex:none;width:100%}
-#panelVoice .hint{margin-top:12px}
+#panelVoice .hint{margin-top:10px}
+#panelVoice .pad{margin-top:14px}
+#panelVoice .voice-btn{width:min(172px,22dvh);height:min(172px,22dvh)}
 </style>
 </head>
 <body>
@@ -98,7 +100,7 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 <section class="panel active" id="panelType">
   <div class="readout" id="readout"></div>
   <div class="pad" id="pad"></div>
-  <p class="version">Version 9</p>
+  <p class="version">Version 12</p>
 </section>
 <div class="voicemail" id="voicemail" hidden aria-live="polite">
   <div class="caller">
@@ -120,8 +122,12 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 <section class="panel" id="panelVoice">
   <div class="readout" id="voiceReadout"></div>
   <button type="button" class="voice-btn" id="voiceBtn">Hold to speak</button>
-  <p class="hint" id="voiceHint">Hold the button and say the number one digit at a time.</p>
-  <button type="button" class="btn" id="voiceClear">Clear</button>
+  <p class="hint" id="voiceHint">Wear headphones. Hold the button and say the number; different digits are spoken over you. Tap the digits to hear them again.</p>
+  <div class="pad" id="voicePad">
+    <button type="button" class="ghost clear" id="voiceClear">Clear</button>
+    <button type="button" class="call" id="voiceCall">Call</button>
+    <button type="button" class="ghost" id="voiceBack" aria-label="Backspace">⌫</button>
+  </div>
   <p class="hint">Your iPhone's speech recognition turns your voice into digits, so Apple may process the audio. Scrambld saves nothing.</p>
 </section>
 <script>
@@ -262,7 +268,7 @@ function startVoicemail(){
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
   voicemail.hidden = false;
   // Only ever the scrambled digits, never what was typed
-  $('callerName').textContent = readout.textContent || 'Voicemail';
+  $('callerName').textContent = ($('panelVoice').classList.contains('active') ? $('voiceReadout') : readout).textContent || 'Voicemail';
   document.querySelectorAll('.opt').forEach(o => o.setAttribute('aria-pressed','false'));
   recordDot.hidden = true;
   hangup.hidden = false;
@@ -304,6 +310,31 @@ function toDigits(text){
   }
   return out;
 }
+// Reads out the scrambled digits only, never what was said
+function readBack(){
+  const digits = voiceReadout.textContent;
+  if (!digits || !('speechSynthesis' in window)) return;
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  window.speechSynthesis.cancel();
+  const words = new SpeechSynthesisUtterance([...digits].join(', '));
+  words.lang = 'en-GB';
+  words.rate = 0.85;
+  window.speechSynthesis.speak(words);
+}
+function hush(){ if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }
+voiceReadout.addEventListener('click', readBack);
+// Talks over the speaker: says each new scrambled digit while they are still speaking
+let saidCount = 0;
+function sayNewDigits(){
+  const digits = voiceReadout.textContent;
+  if (!('speechSynthesis' in window)) return;
+  for (; saidCount < digits.length; saidCount++) {
+    const word = new SpeechSynthesisUtterance(digits[saidCount]);
+    word.lang = 'en-GB';
+    word.rate = 1.1;
+    window.speechSynthesis.speak(word);
+  }
+}
 // Originals are held in memory only, to keep each replacement different from them
 let recognition = null, heldDigits = '', voiceDigits = '', shown = [];
 function renderVoice(digits){
@@ -334,10 +365,14 @@ function startVoice(){
   rec.continuous = true;
   rec.interimResults = true;
   heldDigits = voiceDigits;
+  saidCount = voiceDigits.length;
+  // Started by the touch, so iPhone allows the digits to be spoken later
+  if ('speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
   rec.onresult = e => {
     if (rec !== recognition) return;
     const heard = Array.from(e.results, r => r[0].transcript).join(' ');
     renderVoice(heldDigits + toDigits(heard));
+    sayNewDigits();
   };
   rec.onerror = e => {
     if (rec !== recognition) return;
@@ -351,7 +386,10 @@ function startVoice(){
     if (rec !== recognition) return;
     recognition = null;
     idleButton();
+    if (voiceDigits !== heldDigits) readBack();
   };
+  hush();
+  if (navigator.audioSession) navigator.audioSession.type = 'auto';
   voiceHint.textContent = HELP;
   voiceBtn.classList.add('live');
   voiceBtn.textContent = 'Listening…';
@@ -359,8 +397,16 @@ function startVoice(){
   catch (e) { recognition = null; idleButton(); }
 }
 // Release: stop listening, but still accept the last words
-function releaseVoice(){ if (recognition) recognition.stop(); idleButton(); }
+function releaseVoice(){
+  if (recognition) {
+    recognition.stop();
+    // iPhone only lets the page speak later if speech was started by a touch
+    if ('speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
+  }
+  idleButton();
+}
 function resetVoice(){
+  hush();
   if (recognition) { const rec = recognition; recognition = null; rec.abort(); }
   idleButton();
   heldDigits = ''; shown = [];
@@ -376,6 +422,17 @@ voiceBtn.addEventListener('pointerup', releaseVoice);
 voiceBtn.addEventListener('pointercancel', releaseVoice);
 voiceBtn.addEventListener('contextmenu', e => e.preventDefault());
 $('voiceClear').addEventListener('click', resetVoice);
+function stopListening(){
+  hush();
+  if (recognition) { const rec = recognition; recognition = null; rec.abort(); }
+  idleButton();
+}
+$('voiceBack').addEventListener('click', () => {
+  stopListening();
+  renderVoice(voiceDigits.slice(0, -1));
+  buzz(6);
+});
+$('voiceCall').addEventListener('click', () => { stopListening(); startVoicemail(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetVoice(); });
 /* TABS */
 const tabType = $('tabType'), tabVoice = $('tabVoice');
@@ -396,7 +453,7 @@ tabType.addEventListener('click', () => switchTab('type'));
 tabVoice.addEventListener('click', () => switchTab('voice'));
 
 /* AUTO-UPDATE: a Home Screen app can keep showing an old saved copy */
-const VERSION = 9;
+const VERSION = 12;
 async function checkForUpdate(){
   try {
     const res = await fetch(location.pathname, {cache:'no-store'});
