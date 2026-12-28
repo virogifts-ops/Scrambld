@@ -67,6 +67,23 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 .pad button.call{background:#30d158;font-size:18px;font-weight:600;letter-spacing:0;text-transform:none}
 .pad button.call:active{background:#249f43}
 .version{color:#55555c;font-size:10px;margin:10px 0 0}
+/* iPhone in-call screen */
+.voicemail{background:linear-gradient(#3a3d45,#0d0e11);justify-content:space-between;gap:12px;padding:calc(6dvh + env(safe-area-inset-top)) 24px calc(4dvh + env(safe-area-inset-bottom));touch-action:manipulation}
+.voicemail .caller{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:130px}
+.voicemail .name{font-size:32px;font-weight:400;color:#fff}
+.voicemail h2{font-size:17px;font-weight:400;letter-spacing:0;margin:0;color:#c7c7cc}
+.voicemail p{margin:0;max-width:none}
+.record-dot{width:12px;height:12px;margin-top:8px}
+.record-dot[hidden]{display:none}
+.options{display:grid;grid-template-columns:repeat(3,76px);gap:min(22px,2.500dvh) 24px}
+.opt{display:flex;flex-direction:column;align-items:center;gap:7px;background:none;border:0;padding:0;color:#fff;font:inherit;font-size:13px;cursor:pointer}
+.opt span{width:76px;height:76px;border-radius:50%;background:#ffffff26;display:flex;align-items:center;justify-content:center}
+.opt svg{width:32px;height:32px;fill:none;stroke:#fff;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}
+.opt[aria-pressed="true"] span{background:#fff}
+.opt[aria-pressed="true"] svg{stroke:#000}
+.end{width:76px;height:76px;flex:none;border:0;border-radius:50%;background:#ff3b30;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.end:active{background:#c62d25}
+.end svg{width:42px;height:42px;fill:#fff}
 </style>
 </head>
 <body>
@@ -79,13 +96,24 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 <section class="panel active" id="panelType">
   <div class="readout" id="readout"></div>
   <div class="pad" id="pad"></div>
-  <p class="version">Version 5</p>
+  <p class="version">Version 7</p>
 </section>
 <div class="voicemail" id="voicemail" hidden aria-live="polite">
-  <div class="record-dot" id="recordDot" hidden></div>
-  <h2 id="voicemailTitle">Calling…</h2>
-  <p id="voicemailStatus"> </p>
-  <button class="btn" id="hangup" hidden>End call</button>
+  <div class="caller">
+    <div class="name" id="callerName">Voicemail</div>
+    <h2 id="voicemailTitle">Calling…</h2>
+    <div class="record-dot" id="recordDot" hidden></div>
+    <p id="voicemailStatus"> </p>
+  </div>
+  <div class="options">
+    <button type="button" class="opt" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M4 4l16 16"/></svg></span>Mute</button>
+    <button type="button" class="opt" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="4" r="1.4"/><circle cx="12" cy="4" r="1.4"/><circle cx="18" cy="4" r="1.4"/><circle cx="6" cy="9.5" r="1.4"/><circle cx="12" cy="9.5" r="1.4"/><circle cx="18" cy="9.5" r="1.4"/><circle cx="6" cy="15" r="1.4"/><circle cx="12" cy="15" r="1.4"/><circle cx="18" cy="15" r="1.4"/><circle cx="12" cy="20.5" r="1.4"/></svg></span>Keypad</button>
+    <button type="button" class="opt" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></span>Speaker</button>
+    <button type="button" class="opt" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Add call</button>
+    <button type="button" class="opt" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3.500v9L15 13"/></svg></span>FaceTime</button>
+    <button type="button" class="opt" aria-pressed="false"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg></span>Contacts</button>
+  </div>
+  <button type="button" class="end" id="hangup" aria-label="End call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c-4.6 0-8.500 1.500-11.200 4.100a1.300 1.300 0 0 0 0 1.900l2.300 2.300c.5.5 1.200.5 1.800.1l2.700-2c.4-.3.600-.7.600-1.200v-2.500a13 13 0 0 1 7.600 0v2.500c0 .5.200.9.600 1.200l2.700 2c.6.4 1.300.4 1.800-.1l2.3-2.300a1.300 1.300 0 0 0 0-1.900C20.500 9.500 16.600 8 12 8z"/></svg></button>
 </div>
 <section class="panel" id="panelVoice">
   <button class="voice-btn" id="voiceBtn">Hold to speak</button>
@@ -204,111 +232,61 @@ const voicemailTitle = $('voicemailTitle');
 const voicemailStatus = $('voicemailStatus');
 const recordDot = $('recordDot');
 const hangup = $('hangup');
-let callAudio = null;
-function beep(){
-  try {
-    if (!callAudio) return;
-    const osc = callAudio.createOscillator();
-    const gain = callAudio.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = 1000;
-    gain.gain.setValueAtTime(0.0001, callAudio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.22, callAudio.currentTime + 0.025);
-    gain.gain.setValueAtTime(0.22, callAudio.currentTime + 0.16);
-    gain.gain.exponentialRampToValueAtTime(0.0001, callAudio.currentTime + 0.23);
-    osc.connect(gain).connect(callAudio.destination);
-    osc.start();
-    osc.stop(callAudio.currentTime + 0.24);
-  } catch(e) {}
+// Ringing, greeting and beep are one file: iPhone plays it reliably from a single tap
+const callAudio = new Audio('./call.mp3?v=7');
+callAudio.preload = 'auto';
+const GREETING_AT = 9;   // seconds into the file, after three rings
+let callId = 0, callTimer = null;
+function startTimer(){
+  if (callTimer) return;
+  let seconds = 0;
+  const tick = () => {
+    voicemailStatus.textContent = String(Math.floor(seconds/60)).padStart(2,'0') + ':' + String(seconds++ % 60).padStart(2,'0');
+  };
+  tick(); callTimer = setInterval(tick, 1000);
 }
-let callId = 0;
-const RINGS = 2, RING_EVERY = 3;
-function ring(){
-  if (!callAudio) return;
-  try {
-    // UK ringing tone: two short bursts, then a pause
-    for (let r = 0; r < RINGS; r++) {
-      [0, 0.6].forEach(offset => {
-        const start = callAudio.currentTime + 0.05 + r * RING_EVERY + offset;
-        const gain = callAudio.createGain();
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
-        gain.gain.setValueAtTime(0.12, start + 0.38);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.4);
-        gain.connect(callAudio.destination);
-        [400, 450].forEach(freq => {
-          const osc = callAudio.createOscillator();
-          osc.frequency.value = freq;
-          osc.connect(gain);
-          osc.start(start);
-          osc.stop(start + 0.4);
-        });
-      });
-    }
-  } catch(e) {}
+function showRecording(){
+  if (voicemail.hidden) return;
+  startTimer();
+  voicemailTitle.textContent = 'Recording… you can put the phone down';
+  recordDot.hidden = false;
 }
-let greetingTimer = null, ringTimer = null;
+callAudio.addEventListener('timeupdate', () => {
+  if (voicemail.hidden || !recordDot.hidden || callAudio.currentTime < GREETING_AT) return;
+  startTimer();
+  voicemailTitle.textContent = 'Voicemail';
+});
+callAudio.addEventListener('ended', showRecording);
 function startVoicemail(){
   const id = ++callId;
-  let started = false;
-  clearTimeout(ringTimer); clearTimeout(greetingTimer);
-  // Lets iPhone play the sounds even with the silent switch on
+  clearInterval(callTimer); callTimer = null;
+  // Lets iPhone play the sound even with the silent switch on
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
-  try {
-    if (callAudio) callAudio.close().catch(()=>{});
-    callAudio = new (window.AudioContext || window.webkitAudioContext)();
-    callAudio.resume().catch(()=>{});
-  } catch(e) { callAudio = null; }
-  const speech = 'speechSynthesis' in window;
-  if (speech) {
-    // iPhone only allows speech that was started by a tap, so unlock it now
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
-  }
   voicemail.hidden = false;
+  // Only ever the scrambled digits, never what was typed
+  $('callerName').textContent = readout.textContent || 'Voicemail';
+  document.querySelectorAll('.opt').forEach(o => o.setAttribute('aria-pressed','false'));
   recordDot.hidden = true;
   hangup.hidden = false;
   voicemailTitle.textContent = 'Calling…';
   voicemailStatus.textContent = ' ';
-  const beginRecording = () => {
-    if (started || id !== callId) return;
-    started = true;
-    clearTimeout(greetingTimer);
-    beep();
-    setTimeout(() => {
-      if (id !== callId) return;
-      voicemailTitle.textContent = 'Recording…';
-      voicemailStatus.textContent = 'You can put the phone down now.';
-      recordDot.hidden = false;
-    }, 360);
-  };
-  ring();
-  ringTimer = setTimeout(() => {
-    if (id !== callId) return;
-    voicemailTitle.textContent = 'Voicemail';
-    if (!speech) { beginRecording(); return; }
-    const greeting = new SpeechSynthesisUtterance('Please leave your message after the tone.');
-    greeting.lang = 'en-GB';
-    greeting.rate = 0.92;
-    greeting.onend = beginRecording;
-    greeting.onerror = beginRecording;
-    window.speechSynthesis.speak(greeting);
-    greetingTimer = setTimeout(() => {
-      if (id !== callId) return;
-      window.speechSynthesis.cancel();
-      beginRecording();
-    }, 6000);
-  }, RINGS * RING_EVERY * 1000 - 1000);
+  callAudio.currentTime = 0;
+  callAudio.play().catch(() => {
+    if (id === callId && !voicemail.hidden) voicemailTitle.textContent = 'Sound could not play. End the call and try again.';
+  });
 }
 function endVoicemail(){
   callId++;
-  clearTimeout(ringTimer); clearTimeout(greetingTimer);
+  clearInterval(callTimer); callTimer = null;
+  callAudio.pause();
   if (navigator.audioSession) navigator.audioSession.type = 'auto';
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  if (callAudio) { callAudio.close().catch(()=>{}); callAudio = null; }
   voicemail.hidden = true;
 }
 hangup.addEventListener('click', endVoicemail);
+// Look and toggle like the iPhone's buttons; this is a simulated call
+document.querySelectorAll('.opt').forEach(o => o.addEventListener('click', () => {
+  o.setAttribute('aria-pressed', String(o.getAttribute('aria-pressed') !== 'true'));
+}));
 /* VOICE */
 const voiceBtn = $('voiceBtn'), voiceHint = $('voiceHint');
 let active = false, interrupted = false;
@@ -423,7 +401,7 @@ tabType.addEventListener('click', () => switchTab('type'));
 tabVoice.addEventListener('click', () => switchTab('voice'));
 
 /* AUTO-UPDATE: a Home Screen app can keep showing an old saved copy */
-const VERSION = 5;
+const VERSION = 7;
 async function checkForUpdate(){
   try {
     const res = await fetch(location.pathname, {cache:'no-store'});
