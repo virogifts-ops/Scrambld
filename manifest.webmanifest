@@ -1,13 +1,14 @@
 {
   "name": "Scrambld",
   "short_name": "Scrambld",
-  "start_url": "/",
+  "start_url": "/Scrambld/",
   "display": "standalone",
   "background_color": "#08090b",
   "theme_color": "#08090b",
+  "scope": "/Scrambld/",
   "icons": [
     {
-      "src": "/apple-touch-icon.png",
+      "src": "./apple-touch-icon.png",
       "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
