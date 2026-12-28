@@ -25,9 +25,19 @@ h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px
 .readout .ch.scram{color:var(--accent);animation:pop .18s ease-out}
 @keyframes pop{from{transform:scale(.35);opacity:0}to{transform:scale(1);opacity:1}}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
-.pad button{aspect-ratio:1/1.15;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:14px;font:inherit;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .1s,transform .07s}
+.pad button{min-height:66px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:16px;font:inherit;font-size:27px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background .1s,transform .07s}
 .pad button:active{background:#232329;transform:scale(.96)}
-.pad button.ghost{font-size:14px;color:var(--muted);letter-spacing:.08em}
+.pad button .letters{font-size:9px;letter-spacing:.18em;color:var(--muted);font-weight:600}
+.pad button.ghost{font-size:17px;color:var(--muted)}
+.pad button.call{grid-column:1/-1;min-height:58px;border:0;border-radius:999px;background:#278653;color:white;font-size:16px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;flex-direction:row;gap:10px}
+.pad button.call:active{background:#1e7044}
+.voicemail{position:fixed;inset:0;z-index:60;background:#08080a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;gap:16px}
+.voicemail[hidden]{display:none}
+.record-dot{width:18px;height:18px;border-radius:50%;background:#ff4545;box-shadow:0 0 0 9px #ff454522;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35;box-shadow:0 0 0 14px #ff454510}}
+.voicemail h2{font-size:24px;letter-spacing:.12em;margin:10px 0 0}
+.voicemail p{color:var(--muted);font-size:14px;line-height:1.6;max-width:270px}
+.voicemail .btn{margin-top:20px}
 .voice-btn{width:172px;height:172px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:13px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;line-height:1.5;transition:background .15s,box-shadow .15s}
 .voice-btn.live{background:#2a1a1c;border-color:var(--accent);box-shadow:0 0 0 6px rgba(255,107,107,.12)}
 .hint{color:var(--muted);font-size:12px;line-height:1.7;margin:18px 0 0;text-align:center;max-width:300px}
@@ -50,6 +60,12 @@ h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px
   <div class="readout" id="readout"></div>
   <div class="pad" id="pad"></div>
 </section>
+<div class="voicemail" id="voicemail" hidden aria-live="polite">
+  <div class="record-dot" id="recordDot" hidden></div>
+  <h2 id="voicemailTitle">Please leave your message after the tone.</h2>
+  <p id="voicemailStatus"> </p>
+  <button class="btn" id="hangup" hidden>End call</button>
+</div>
 <section class="panel" id="panelVoice">
   <button class="voice-btn" id="voiceBtn">Hold to speak</button>
   <p class="hint" id="voiceHint">Headphones on. Hold, then start saying it. It cuts in the moment your voice starts.</p>
@@ -66,12 +82,11 @@ const $ = id => document.getElementById(id);
 function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms); }
 /* TYPE */
 const randomDigit = typed => {
-  // Pick uniformly from the nine digits that are not the one the user entered.
   const n = Math.floor(Math.random() * 9);
   return String(n >= Number(typed) ? n + 1 : n);
 };
 const readout = $('readout');
-let step = 0, scrambled = 0;
+let typedPositions = [];
 function append(ch, isScram){
   const s = document.createElement('span');
   s.className = 'ch' + (isScram ? ' scram' : '');
@@ -79,46 +94,115 @@ function append(ch, isScram){
   readout.appendChild(s);
 }
 function typeDigit(d){
-  if (step === 0) {
-    if (d === '0') { append('0', false); step = 1; }
-    else { append(randomDigit(d), true); }
-  } else if (step === 1) {
-    if (d === '7') { append('7', false); step = 2; }
-    else { append(randomDigit(d), true); step = 0; }
-  } else {
-    append(sym(), true);
-    scrambled++;
-    // Keep the full scrambled number visible until the user clears it.
-  }
+  const pos = typedPositions.length;
+  const keep = (pos === 0 && d === '0') ||
+               (pos === 1 && typedPositions[0] === '0' && d === '7');
+  append(keep ? d : randomDigit(d), !keep);
+  typedPositions.push(d);
   buzz(8);
 }
 function removeLast(){
-  const last = readout.lastElementChild;
-  if (!last) return;
-  const wasScram = last.classList.contains('scram');
-  last.remove();
-  if (wasScram) scrambled = Math.max(0, scrambled - 1);
-  else step = Math.max(0, step - 1);
+  if (!typedPositions.length) return;
+  readout.lastElementChild?.remove();
+  typedPositions.pop();
   buzz(6);
 }
 function resetType(){
   readout.innerHTML = '';
   readout.style.opacity = '1';
-  step = 0; scrambled = 0;
+  typedPositions = [];
 }
-const KEYS = ['1','2','3','4','5','6','7','8','9','⌫','0','C'];
+const KEYS = [
+  {key:'1',letters:''},{key:'2',letters:'ABC'},{key:'3',letters:'DEF'},
+  {key:'4',letters:'GHI'},{key:'5',letters:'JKL'},{key:'6',letters:'MNO'},
+  {key:'7',letters:'PQRS'},{key:'8',letters:'TUV'},{key:'9',letters:'WXYZ'},
+  {key:'*',letters:''},{key:'0',letters:'+'},{key:'#',letters:''},
+  {key:'⌫',letters:'BACKSPACE',action:'backspace'}
+];
 const pad = $('pad');
-KEYS.forEach(k => {
+KEYS.forEach(item => {
   const b = document.createElement('button');
-  b.textContent = k;
-  if (k === '⌫' || k === 'C') b.className = 'ghost';
+  b.type = 'button';
+  b.innerHTML = item.letters
+    ? '<span>'+item.key+'</span><span class="letters">'+item.letters+'</span>'
+    : item.key;
+  if (item.action === 'backspace') b.className = 'ghost';
+  b.setAttribute('aria-label', item.action === 'backspace' ? 'Backspace' : item.key);
   b.addEventListener('click', () => {
-    if (k === 'C') resetType();
-    else if (k === '⌫') removeLast();
-    else typeDigit(k);
+    if (item.action === 'backspace') removeLast();
+    else if (/^\\d$/.test(item.key)) typeDigit(item.key);
+    else buzz(8);
   });
   pad.appendChild(b);
 });
+const callButton = document.createElement('button');
+callButton.type = 'button';
+callButton.className = 'call';
+callButton.innerHTML = '<span aria-hidden="true">☎</span><span>Call</span>';
+callButton.addEventListener('click', startVoicemail);
+pad.appendChild(callButton);
+
+const voicemail = $('voicemail');
+const voicemailTitle = $('voicemailTitle');
+const voicemailStatus = $('voicemailStatus');
+const recordDot = $('recordDot');
+const hangup = $('hangup');
+let callAudio = null;
+function beep(){
+  try {
+    callAudio = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = callAudio.createOscillator();
+    const gain = callAudio.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 1000;
+    gain.gain.setValueAtTime(0.0001, callAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.22, callAudio.currentTime + 0.025);
+    gain.gain.setValueAtTime(0.22, callAudio.currentTime + 0.16);
+    gain.gain.exponentialRampToValueAtTime(0.0001, callAudio.currentTime + 0.23);
+    osc.connect(gain).connect(callAudio.destination);
+    osc.start();
+    osc.stop(callAudio.currentTime + 0.24);
+  } catch(e) {}
+}
+function startVoicemail(){
+  voicemail.hidden = false;
+  recordDot.hidden = true;
+  hangup.hidden = true;
+  voicemailTitle.textContent = 'Please leave your message after the tone.';
+  voicemailStatus.textContent = ' ';
+  const beginRecording = () => {
+    beep();
+    setTimeout(() => {
+      voicemailTitle.textContent = 'Recording…';
+      voicemailStatus.textContent = 'You can put the phone down now.';
+      recordDot.hidden = false;
+      hangup.hidden = false;
+    }, 360);
+  };
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const greeting = new SpeechSynthesisUtterance('Please leave your message after the tone.');
+    greeting.rate = 0.92;
+    greeting.onend = beginRecording;
+    greeting.onerror = beginRecording;
+    window.speechSynthesis.speak(greeting);
+    // Fallback in case speech synthesis does not report completion.
+    setTimeout(() => {
+      if (!recordDot.hidden || voicemail.hidden) return;
+      window.speechSynthesis.cancel();
+      beginRecording();
+    }, 5000);
+  } else {
+    voicemailStatus.textContent = ' ';
+    setTimeout(beginRecording, 1800);
+  }
+}
+function endVoicemail(){
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (callAudio) { callAudio.close().catch(()=>{}); callAudio = null; }
+  voicemail.hidden = true;
+}
+hangup.addEventListener('click', endVoicemail);
 /* VOICE */
 const voiceBtn = $('voiceBtn'), voiceHint = $('voiceHint');
 let active = false, interrupted = false;
@@ -226,6 +310,7 @@ function switchTab(which){
   panelVoice.classList.toggle('active', !isType);
   if (isType) { stopVoice(); overlay.hidden = true; clearInterval(timerId); }
   else resetType();
+  endVoicemail();
 }
 tabType.addEventListener('click', () => switchTab('type'));
 tabVoice.addEventListener('click', () => switchTab('voice'));
