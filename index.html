@@ -48,6 +48,25 @@ h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px
 .overlay h2{font-size:36px;letter-spacing:.22em;margin:0;color:var(--accent);font-weight:600}
 .timer{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:56px;font-variant-numeric:tabular-nums;color:var(--text)}
 .btn{margin-top:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding:13px 30px;border-radius:999px;cursor:pointer}
+/* iPhone dialler layout */
+:root{--bg:#000;--key:min(78px,21vw,10.2dvh)}
+body{padding-top:calc(10px + env(safe-area-inset-top));font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+h1{font-size:13px;color:var(--muted);margin:4px 0}
+.sub{margin-bottom:10px;font-size:11px}
+.tabs{margin-bottom:8px}
+.panel{flex:1}
+.readout{background:none;border:0;min-height:56px;flex:1;margin:0 0 10px;font-family:inherit;font-size:36px;font-weight:300;letter-spacing:1px;gap:1px;flex-wrap:wrap}
+.pad{grid-template-columns:repeat(3,var(--key));justify-content:center;column-gap:24px;row-gap:min(14px,1.6dvh)}
+.pad button,.pad button.call{width:var(--key);height:var(--key);min-height:0;border:0;padding:0;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pad button{background:#333336;font-size:calc(var(--key)*.45);font-weight:400;line-height:1;gap:1px}
+.pad button:active,.pad button.down{background:#737378;transform:none}
+.pad button .letters{font-size:10px;color:#fff}
+.pad button.ghost{background:none;font-size:26px;color:#fff}
+.pad button.clear{font-size:15px;letter-spacing:0;text-transform:none}
+.pad button.ghost.down{opacity:.4}
+.pad button.call{background:#30d158;font-size:18px;font-weight:600;letter-spacing:0;text-transform:none}
+.pad button.call:active{background:#249f43}
+.version{color:#55555c;font-size:10px;margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -60,6 +79,7 @@ h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px
 <section class="panel active" id="panelType">
   <div class="readout" id="readout"></div>
   <div class="pad" id="pad"></div>
+  <p class="version">Version 3</p>
 </section>
 <div class="voicemail" id="voicemail" hidden aria-live="polite">
   <div class="record-dot" id="recordDot" hidden></div>
@@ -120,6 +140,16 @@ const KEYS = [
   {key:'*',letters:''},{key:'0',letters:'+'},{key:'#',letters:''}
 ];
 const pad = $('pad');
+function press(b, action){
+  const up = () => b.classList.remove('down');
+  b.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    b.classList.add('down');
+    action();
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(t => b.addEventListener(t, up));
+  b.addEventListener('click', e => { if (e.detail === 0) action(); });
+}
 KEYS.forEach(item => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -127,7 +157,7 @@ KEYS.forEach(item => {
     ? '<span>'+item.key+'</span><span class="letters">'+item.letters+'</span>'
     : item.key;
   b.setAttribute('aria-label', item.key);
-  b.addEventListener('click', () => {
+  press(b, () => {
     if (/^[0-9]$/.test(item.key)) typeDigit(item.key);
     else buzz(8);
   });
@@ -139,7 +169,7 @@ function addControl(label, className, aria, action){
   b.className = className;
   b.textContent = label;
   b.setAttribute('aria-label', aria);
-  b.addEventListener('click', action);
+  press(b, action);
   pad.appendChild(b);
 }
 addControl('Clear', 'ghost clear', 'Clear', () => { resetType(); buzz(12); });
