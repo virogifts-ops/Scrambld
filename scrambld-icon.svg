@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="red" x2="1" y2="1"><stop stop-color="#ff777b"/><stop offset="1" stop-color="#e94d58"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1024" height="1024" rx="220" fill="#08090b"/>
+<rect x="35" y="35" width="954" height="954" rx="190" fill="none" stroke="#29292e" stroke-width="6"/>
+<g fill="#f4f4f6" font-family="Arial,Helvetica,sans-serif" font-size="300" font-weight="700">
+ <text x="170" y="618">0</text><text x="350" y="618">7</text>
+</g>
+<circle cx="254" cy="514" r="17" fill="#f4f4f6"/>
+<g fill="url(#red)" filter="url(#glow)" font-family="Arial,Helvetica,sans-serif" font-size="270" font-weight="800">
+ <text x="535" y="620">3</text><text x="700" y="620">3</text>
+</g>
+<g fill="url(#red)">
+ <path d="M535 405h58l-31 31h-27zM593 383l22-22 20 22-22 22zM664 409l35-35 14 14-35 35zM762 370l20-20 18 20-20 20zM835 420l28-28 12 12-28 28z"/>
+ <path d="M516 500l18-18 18 18-18 18zM625 468l25-25 13 13-25 25zM740 470l22-22 16 16-22 22zM864 510l14-14 14 14-14 14z"/>
+ <path d="M500 580h40l-40 40zM610 650l22-22 22 22-22 22zM730 680l28-28 18 18-28 28zM850 640l18-18 18 18-18 18z"/>
+ <path d="M560 540l24-24 13 13-24 24zM690 555l17-17 17 17-17 17zM790 545l24-24 14 14-24 24z"/>
+</g>
+<g fill="#a83b43" opacity=".8">
+ <rect x="540" y="350" width="5" height="24" transform="rotate(45 540 350)"/><rect x="900" y="375" width="8" height="8"/>
+ <rect x="680" y="710" width="5" height="28"/><rect x="920" y="565" width="7" height="7"/>
+ <path d="M745 390h20v6h-20zM880 700l18 10-4 7-18-10z"/>
+</g>
+</svg>
