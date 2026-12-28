@@ -49,7 +49,7 @@ h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px
 .timer{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:56px;font-variant-numeric:tabular-nums;color:var(--text)}
 .btn{margin-top:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding:13px 30px;border-radius:999px;cursor:pointer}
 /* iPhone dialler layout */
-:root{--bg:#000;--key:min(88px,24vw,18dvh)}
+:root{--bg:#000;--key:min(88px,24vw,10.8dvh)}
 body{padding-top:calc(10px + env(safe-area-inset-top));font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 h1{font-size:13px;color:var(--muted);margin:4px 0}
 .sub{margin-bottom:10px;font-size:11px}
@@ -79,7 +79,7 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 <section class="panel active" id="panelType">
   <div class="readout" id="readout"></div>
   <div class="pad" id="pad"></div>
-  <p class="version">Version 4</p>
+  <p class="version">Version 5</p>
 </section>
 <div class="voicemail" id="voicemail" hidden aria-live="polite">
   <div class="record-dot" id="recordDot" hidden></div>
@@ -421,6 +421,21 @@ function switchTab(which){
 }
 tabType.addEventListener('click', () => switchTab('type'));
 tabVoice.addEventListener('click', () => switchTab('voice'));
+
+/* AUTO-UPDATE: a Home Screen app can keep showing an old saved copy */
+const VERSION = 5;
+async function checkForUpdate(){
+  try {
+    const res = await fetch(location.pathname, {cache:'no-store'});
+    const found = (await res.text()).match(/const VERSION = (\d+);/);
+    if (!res.ok || !found || Number(found[1]) <= VERSION) return;
+    const next = '?v=' + found[1];
+    const busy = typedPositions.length || !voicemail.hidden || !overlay.hidden || active;
+    if (!busy && location.search !== next) location.replace(location.pathname + next);
+  } catch(e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+checkForUpdate();
 </script>
 </body>
 </html>
