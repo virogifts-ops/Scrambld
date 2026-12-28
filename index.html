@@ -100,7 +100,7 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 <section class="panel active" id="panelType">
   <div class="readout" id="readout"></div>
   <div class="pad" id="pad"></div>
-  <p class="version">Version 12</p>
+  <p class="version">Version 13</p>
 </section>
 <div class="voicemail" id="voicemail" hidden aria-live="polite">
   <div class="caller">
@@ -310,30 +310,58 @@ function toDigits(text){
   }
   return out;
 }
+// Digit sounds are recordings played through Web Audio: iPhone's built-in speech stayed silent
+const SLOT = 0.7;                       // digits.mp3 holds 0 to 9, one every 0.7s
+const digitFile = fetch('./digits.mp3?v=13').then(r => r.arrayBuffer()).catch(() => null);
+let voiceCtx = null, digitSounds = null, nextAt = 0, saidCount = 0;
+const playing = new Set();
+// Must be called from a touch, or iPhone will not let the sounds play
+function unlockSound(){
+  try {
+    if (!voiceCtx) {
+      voiceCtx = new (window.AudioContext || window.webkitAudioContext)();
+      digitSounds = digitFile.then(data => data && new Promise((ok, fail) => voiceCtx.decodeAudioData(data.slice(0), ok, fail))).catch(() => null);
+    }
+    if (voiceCtx.state !== 'running') voiceCtx.resume().catch(()=>{});
+  } catch(e) {}
+}
+async function say(digits){
+  const context = voiceCtx, round = hushCount;
+  if (!context) return;
+  const sounds = await digitSounds;
+  if (!sounds || round !== hushCount) return;
+  if (context.state !== 'running') context.resume().catch(()=>{});
+  for (const d of digits) {
+    const source = context.createBufferSource();
+    source.buffer = sounds;
+    source.connect(context.destination);
+    nextAt = Math.max(nextAt, context.currentTime + 0.02);
+    source.start(nextAt, Number(d) * SLOT, SLOT);
+    nextAt += 0.55;
+    playing.add(source);
+    source.onended = () => playing.delete(source);
+  }
+}
+let hushCount = 0;
+function hush(){
+  hushCount++; nextAt = 0;
+  playing.forEach(source => { try { source.stop(); } catch(e) {} });
+  playing.clear();
+}
 // Reads out the scrambled digits only, never what was said
 function readBack(){
   const digits = voiceReadout.textContent;
-  if (!digits || !('speechSynthesis' in window)) return;
+  if (!digits) return;
+  hush();
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
-  window.speechSynthesis.cancel();
-  const words = new SpeechSynthesisUtterance([...digits].join(', '));
-  words.lang = 'en-GB';
-  words.rate = 0.85;
-  window.speechSynthesis.speak(words);
+  say(digits);
 }
-function hush(){ if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }
-voiceReadout.addEventListener('click', readBack);
+voiceReadout.addEventListener('click', () => { unlockSound(); readBack(); });
 // Talks over the speaker: says each new scrambled digit while they are still speaking
-let saidCount = 0;
 function sayNewDigits(){
   const digits = voiceReadout.textContent;
-  if (!('speechSynthesis' in window)) return;
-  for (; saidCount < digits.length; saidCount++) {
-    const word = new SpeechSynthesisUtterance(digits[saidCount]);
-    word.lang = 'en-GB';
-    word.rate = 1.1;
-    window.speechSynthesis.speak(word);
-  }
+  if (digits.length > saidCount) say(digits.slice(saidCount));
+  saidCount = Math.max(saidCount, digits.length);
 }
 // Originals are held in memory only, to keep each replacement different from them
 let recognition = null, heldDigits = '', voiceDigits = '', shown = [];
@@ -366,8 +394,6 @@ function startVoice(){
   rec.interimResults = true;
   heldDigits = voiceDigits;
   saidCount = voiceDigits.length;
-  // Started by the touch, so iPhone allows the digits to be spoken later
-  if ('speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
   rec.onresult = e => {
     if (rec !== recognition) return;
     const heard = Array.from(e.results, r => r[0].transcript).join(' ');
@@ -389,7 +415,8 @@ function startVoice(){
     if (voiceDigits !== heldDigits) readBack();
   };
   hush();
-  if (navigator.audioSession) navigator.audioSession.type = 'auto';
+  if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
+  unlockSound();
   voiceHint.textContent = HELP;
   voiceBtn.classList.add('live');
   voiceBtn.textContent = 'Listening…';
@@ -400,8 +427,7 @@ function startVoice(){
 function releaseVoice(){
   if (recognition) {
     recognition.stop();
-    // iPhone only lets the page speak later if speech was started by a touch
-    if ('speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
+    unlockSound();
   }
   idleButton();
 }
@@ -453,7 +479,7 @@ tabType.addEventListener('click', () => switchTab('type'));
 tabVoice.addEventListener('click', () => switchTab('voice'));
 
 /* AUTO-UPDATE: a Home Screen app can keep showing an old saved copy */
-const VERSION = 12;
+const VERSION = 13;
 async function checkForUpdate(){
   try {
     const res = await fetch(location.pathname, {cache:'no-store'});
