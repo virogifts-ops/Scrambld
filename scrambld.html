@@ -39,7 +39,7 @@ h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px
 .voicemail h2{font-size:24px;letter-spacing:.12em;margin:10px 0 0}
 .voicemail p{color:var(--muted);font-size:14px;line-height:1.6;max-width:270px}
 .voicemail .btn{margin-top:20px}
-.voice-btn{width:172px;height:172px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:13px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;line-height:1.5;transition:background .15s,box-shadow .15s}
+.voice-btn{touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none;width:172px;height:172px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:13px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;line-height:1.5;transition:background .15s,box-shadow .15s}
 .voice-btn.live{background:#2a1a1c;border-color:var(--accent);box-shadow:0 0 0 6px rgba(255,107,107,.12)}
 .hint{color:var(--muted);font-size:12px;line-height:1.7;margin:18px 0 0;text-align:center;max-width:300px}
 .overlay{position:fixed;inset:0;background:rgba(8,8,10,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;z-index:50;animation:fade .15s ease-out}
@@ -84,6 +84,8 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 .end{width:76px;height:76px;flex:none;border:0;border-radius:50%;background:#ff3b30;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .end:active{background:#c62d25}
 .end svg{width:42px;height:42px;fill:#fff}
+#panelVoice .readout{flex:none;width:100%}
+#panelVoice .hint{margin-top:12px}
 </style>
 </head>
 <body>
@@ -96,7 +98,7 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 <section class="panel active" id="panelType">
   <div class="readout" id="readout"></div>
   <div class="pad" id="pad"></div>
-  <p class="version">Version 8</p>
+  <p class="version">Version 9</p>
 </section>
 <div class="voicemail" id="voicemail" hidden aria-live="polite">
   <div class="caller">
@@ -116,16 +118,12 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
   <button type="button" class="end" id="hangup" aria-label="End call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c-4.6 0-8.500 1.500-11.200 4.100a1.300 1.300 0 0 0 0 1.900l2.300 2.300c.5.5 1.200.5 1.800.1l2.700-2c.4-.3.600-.7.600-1.200v-2.500a13 13 0 0 1 7.600 0v2.500c0 .5.200.9.600 1.200l2.700 2c.6.4 1.300.4 1.800-.1l2.3-2.300a1.300 1.300 0 0 0 0-1.900C20.500 9.500 16.600 8 12 8z"/></svg></button>
 </div>
 <section class="panel" id="panelVoice">
-  <button class="voice-btn" id="voiceBtn">Hold to speak</button>
-  <p class="hint" id="voiceHint">Headphones on. Hold, then start saying it. It cuts in the moment your voice starts.</p>
+  <div class="readout" id="voiceReadout"></div>
+  <button type="button" class="voice-btn" id="voiceBtn">Hold to speak</button>
+  <p class="hint" id="voiceHint">Hold the button and say the number one digit at a time.</p>
+  <button type="button" class="btn" id="voiceClear">Clear</button>
+  <p class="hint">Your iPhone's speech recognition turns your voice into digits, so Apple may process the audio. Scrambld saves nothing.</p>
 </section>
-<div class="overlay" id="overlay" hidden>
-  <h2>STOP</h2>
-  <p class="sub" style="margin:0">Nothing was saved.</p>
-  <div class="timer" id="timer">90</div>
-  <p class="hint" style="margin-top:0">Breathe. Let it pass.</p>
-  <button class="btn" id="dismiss">I'm okay</button>
-</div>
 <script>
 const $ = id => document.getElementById(id);
 function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms); }
@@ -288,127 +286,124 @@ document.querySelectorAll('.opt').forEach(o => o.addEventListener('click', () =>
   o.setAttribute('aria-pressed', String(o.getAttribute('aria-pressed') !== 'true'));
 }));
 /* VOICE */
-const voiceBtn = $('voiceBtn'), voiceHint = $('voiceHint');
-let active = false, interrupted = false;
-let audioCtx = null, stream = null, analyser = null, rafId = 0, hits = 0;
-async function startVoice(e){
-  e.preventDefault();
-  if (active) return;
-  active = true; interrupted = false; hits = 0;
-  voiceBtn.classList.add('live');
-  voiceBtn.textContent = 'Listening…';
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
-    });
-  } catch (err) {
-    active = false;
-    voiceBtn.classList.remove('live');
-    voiceBtn.textContent = 'Hold to speak';
-    voiceHint.textContent = 'Microphone unavailable. Needs https:// or localhost. Use Type mode.';
+const voiceBtn = $('voiceBtn'), voiceHint = $('voiceHint'), voiceReadout = $('voiceReadout');
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const HELP = voiceHint.textContent;
+const WORDS = {zero:'0',oh:'0',o:'0',nought:'0',one:'1',won:'1',two:'2',to:'2',too:'2',three:'3',
+  four:'4',for:'4',five:'5',six:'6',seven:'7',eight:'8',ate:'8',nine:'9'};
+// Turns what was heard into digits, including "double seven" and "+44"
+function toDigits(text){
+  let out = '', times = 1;
+  const clean = text.toLowerCase().replace(/\+\s*44\s*/g, '0');
+  for (const token of clean.match(/[a-z]+|\d+/g) || []) {
+    if (token === 'double') { times = 2; continue; }
+    if (token === 'triple' || token === 'treble') { times = 3; continue; }
+    const digits = /^\d+$/.test(token) ? token : WORDS[token];
+    if (digits) out += digits[0].repeat(times) + digits.slice(1);
+    times = 1;
+  }
+  return out;
+}
+// Originals are held in memory only, to keep each replacement different from them
+let recognition = null, heldDigits = '', voiceDigits = '', shown = [];
+function renderVoice(digits){
+  voiceDigits = digits;
+  shown.length = Math.min(shown.length, digits.length);
+  voiceReadout.textContent = '';
+  [...digits].forEach((d, i) => {
+    const keep = (i === 0 && d === '0') || (i === 1 && digits[0] === '0' && d === '7');
+    if (!shown[i] || shown[i].from !== d) shown[i] = {from:d, to: keep ? d : randomDigit(d)};
+    const span = document.createElement('span');
+    span.className = 'ch' + (keep ? '' : ' scram');
+    span.textContent = shown[i].to;
+    voiceReadout.appendChild(span);
+  });
+}
+function idleButton(){
+  voiceBtn.classList.remove('live');
+  voiceBtn.textContent = 'Hold to speak';
+}
+function startVoice(){
+  if (recognition) return;
+  if (!Recognition) {
+    voiceHint.textContent = 'Speech recognition is not available here. Open Scrambld in Safari, or use Type mode.';
     return;
   }
-  if (!active) { stream.getTracks().forEach(t => t.stop()); stream = null; return; }
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  audioCtx.resume().catch(()=>{});
-  const src = audioCtx.createMediaStreamSource(stream);
-  analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 2048;
-  src.connect(analyser);
-  const buf = new Float32Array(analyser.fftSize);
-  const loop = () => {
-    if (!active) return;
-    analyser.getFloatTimeDomainData(buf);
-    let sum = 0;
-    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-    const rms = Math.sqrt(sum / buf.length);
-    if (rms > 0.022) hits++; else hits = Math.max(0, hits - 1);
-    if (hits >= 3) { triggerInterrupt(); return; }
-    rafId = requestAnimationFrame(loop);
+  const rec = recognition = new Recognition();
+  rec.lang = 'en-GB';
+  rec.continuous = true;
+  rec.interimResults = true;
+  heldDigits = voiceDigits;
+  rec.onresult = e => {
+    if (rec !== recognition) return;
+    const heard = Array.from(e.results, r => r[0].transcript).join(' ');
+    renderVoice(heldDigits + toDigits(heard));
   };
-  loop();
+  rec.onerror = e => {
+    if (rec !== recognition) return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      voiceHint.textContent = 'Voice is blocked. Allow the microphone, turn on Dictation in iPhone Settings, and try in Safari.';
+    } else if (e.error !== 'aborted' && e.error !== 'no-speech') {
+      voiceHint.textContent = 'Could not hear you. Try again, or use Safari.';
+    }
+  };
+  rec.onend = () => {
+    if (rec !== recognition) return;
+    recognition = null;
+    idleButton();
+  };
+  voiceHint.textContent = HELP;
+  voiceBtn.classList.add('live');
+  voiceBtn.textContent = 'Listening…';
+  try { rec.start(); buzz(12); }
+  catch (e) { recognition = null; idleButton(); }
 }
-function stopVoice(){
-  active = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
-  voiceBtn.classList.remove('live');
-  voiceBtn.textContent = 'Hold to speak';
+// Release: stop listening, but still accept the last words
+function releaseVoice(){ if (recognition) recognition.stop(); idleButton(); }
+function resetVoice(){
+  if (recognition) { const rec = recognition; recognition = null; rec.abort(); }
+  idleButton();
+  heldDigits = ''; shown = [];
+  renderVoice('');
+  voiceHint.textContent = HELP;
 }
-function playMask(){
-  if (!audioCtx) return;
-  const dur = 1.1, rate = audioCtx.sampleRate;
-  const buffer = audioCtx.createBuffer(1, Math.floor(rate * dur), rate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  const src = audioCtx.createBufferSource(); src.buffer = buffer;
-  const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
-  const gain = audioCtx.createGain();
-  const now = audioCtx.currentTime;
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.30, now + 0.04);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-  src.connect(lp).connect(gain).connect(audioCtx.destination);
-  src.start(now); src.stop(now + dur);
-}
-function triggerInterrupt(){
-  interrupted = true; active = false;
-  if (rafId) cancelAnimationFrame(rafId);
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  playMask();
-  if (navigator.vibrate) navigator.vibrate([90, 50, 90, 50, 150]);
-  voiceBtn.classList.remove('live');
-  voiceBtn.textContent = 'Hold to speak';
-  showOverlay();
-  setTimeout(() => {
-    if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
-  }, 1600);
-}
-voiceBtn.addEventListener('pointerdown', e => { voiceBtn.setPointerCapture(e.pointerId); startVoice(e); });
-voiceBtn.addEventListener('pointerup', () => { if (active && !interrupted) stopVoice(); });
-voiceBtn.addEventListener('pointercancel', () => { if (active && !interrupted) stopVoice(); });
-voiceBtn.addEventListener('contextmenu', e => e.preventDefault());
-/* OVERLAY */
-const overlay = $('overlay'), timerEl = $('timer');
-let timerId = null;
-function showOverlay(){
-  overlay.hidden = false;
-  let t = 90; timerEl.textContent = t;
-  clearInterval(timerId);
-  timerId = setInterval(() => {
-    t--; timerEl.textContent = Math.max(t, 0);
-    if (t <= 0) { clearInterval(timerId); timerId = null; }
-  }, 1000);
-}
-$('dismiss').addEventListener('click', () => {
-  overlay.hidden = true; clearInterval(timerId); stopVoice();
+voiceBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  voiceBtn.setPointerCapture(e.pointerId);
+  startVoice();
 });
+voiceBtn.addEventListener('pointerup', releaseVoice);
+voiceBtn.addEventListener('pointercancel', releaseVoice);
+voiceBtn.addEventListener('contextmenu', e => e.preventDefault());
+$('voiceClear').addEventListener('click', resetVoice);
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetVoice(); });
 /* TABS */
 const tabType = $('tabType'), tabVoice = $('tabVoice');
 const panelType = $('panelType'), panelVoice = $('panelVoice');
+const TYPE_SUB = document.querySelector('.sub').innerHTML;
 function switchTab(which){
   const isType = which === 'type';
   tabType.setAttribute('aria-selected', String(isType));
   tabVoice.setAttribute('aria-selected', String(!isType));
   panelType.classList.toggle('active', isType);
   panelVoice.classList.toggle('active', !isType);
-  if (isType) { stopVoice(); overlay.hidden = true; clearInterval(timerId); }
+  if (isType) resetVoice();
   else resetType();
+  document.querySelector('.sub').innerHTML = isType ? TYPE_SUB : 'Say the number.<br>It comes out scrambled.';
   endVoicemail();
 }
 tabType.addEventListener('click', () => switchTab('type'));
 tabVoice.addEventListener('click', () => switchTab('voice'));
 
 /* AUTO-UPDATE: a Home Screen app can keep showing an old saved copy */
-const VERSION = 8;
+const VERSION = 9;
 async function checkForUpdate(){
   try {
     const res = await fetch(location.pathname, {cache:'no-store'});
     const found = (await res.text()).match(/const VERSION = (\d+);/);
     if (!res.ok || !found || Number(found[1]) <= VERSION) return;
     const next = '?v=' + found[1];
-    const busy = typedPositions.length || !voicemail.hidden || !overlay.hidden || active;
+    const busy = typedPositions.length || !voicemail.hidden || voiceDigits || recognition;
     if (!busy && location.search !== next) location.replace(location.pathname + next);
   } catch(e) {}
 }
