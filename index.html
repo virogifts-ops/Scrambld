@@ -96,7 +96,7 @@ h1{font-size:13px;color:var(--muted);margin:4px 0}
 <section class="panel active" id="panelType">
   <div class="readout" id="readout"></div>
   <div class="pad" id="pad"></div>
-  <p class="version">Version 7</p>
+  <p class="version">Version 8</p>
 </section>
 <div class="voicemail" id="voicemail" hidden aria-live="polite">
   <div class="caller">
@@ -233,9 +233,9 @@ const voicemailStatus = $('voicemailStatus');
 const recordDot = $('recordDot');
 const hangup = $('hangup');
 // Ringing, greeting and beep are one file: iPhone plays it reliably from a single tap
-const callAudio = new Audio('./call.mp3?v=7');
+const callAudio = new Audio('./call.mp3?v=8');
 callAudio.preload = 'auto';
-const GREETING_AT = 9;   // seconds into the file, after three rings
+const GREETING_AT = 6;   // seconds into the file, after two rings
 let callId = 0, callTimer = null;
 function startTimer(){
   if (callTimer) return;
@@ -401,7 +401,7 @@ tabType.addEventListener('click', () => switchTab('type'));
 tabVoice.addEventListener('click', () => switchTab('voice'));
 
 /* AUTO-UPDATE: a Home Screen app can keep showing an old saved copy */
-const VERSION = 7;
+const VERSION = 8;
 async function checkForUpdate(){
   try {
     const res = await fetch(location.pathname, {cache:'no-store'});
