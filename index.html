@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<title>Scrambld</title>
+<style>
+:root{--bg:#0b0b0d;--surface:#16161a;--line:#26262c;--text:#ececed;--muted:#8b8b93;--accent:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100dvh;padding:20px 16px calc(20px + env(safe-area-inset-bottom));user-select:none;overflow-x:hidden}
+h1{font-size:20px;letter-spacing:.18em;text-transform:uppercase;margin:8px 0 6px;font-weight:600}
+.sub{color:var(--muted);font-size:12px;margin:0 0 22px;text-align:center;line-height:1.6}
+.tabs{display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:12px;border:1px solid var(--line);margin-bottom:20px}
+.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:9px 24px;border-radius:9px;cursor:pointer;letter-spacing:.08em}
+.tabs button[aria-selected="true"]{background:var(--line);color:var(--text)}
+.panel{width:100%;max-width:340px;display:none;flex-direction:column;align-items:center}
+.panel.active{display:flex}
+.readout{width:100%;min-height:66px;background:var(--surface);border:1px solid var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;gap:5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:26px;letter-spacing:2px;padding:10px;margin-bottom:18px;flex-wrap:wrap;overflow:hidden;transition:opacity .35s}
+.readout .ch{color:var(--text)}
+.readout .ch.scram{color:var(--accent);animation:pop .18s ease-out}
+@keyframes pop{from{transform:scale(.35);opacity:0}to{transform:scale(1);opacity:1}}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+.pad button{aspect-ratio:1/1.15;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:14px;font:inherit;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .1s,transform .07s}
+.pad button:active{background:#232329;transform:scale(.96)}
+.pad button.ghost{font-size:14px;color:var(--muted);letter-spacing:.08em}
+.voice-btn{width:172px;height:172px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:13px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;line-height:1.5;transition:background .15s,box-shadow .15s}
+.voice-btn.live{background:#2a1a1c;border-color:var(--accent);box-shadow:0 0 0 6px rgba(255,107,107,.12)}
+.hint{color:var(--muted);font-size:12px;line-height:1.7;margin:18px 0 0;text-align:center;max-width:300px}
+.overlay{position:fixed;inset:0;background:rgba(8,8,10,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;z-index:50;animation:fade .15s ease-out}
+.overlay[hidden]{display:none}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.overlay h2{font-size:36px;letter-spacing:.22em;margin:0;color:var(--accent);font-weight:600}
+.timer{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:56px;font-variant-numeric:tabular-nums;color:var(--text)}
+.btn{margin-top:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding:13px 30px;border-radius:999px;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Scrambld</h1>
+<p class="sub">The number breaks as you type it.<br>Nothing is stored. Nothing is sent.</p>
+<div class="tabs" role="tablist">
+  <button role="tab" id="tabType" aria-selected="true">Type</button>
+  <button role="tab" id="tabVoice" aria-selected="false">Voice</button>
+</div>
+<section class="panel active" id="panelType">
+  <div class="readout" id="readout"></div>
+  <div class="pad" id="pad"></div>
+</section>
+<section class="panel" id="panelVoice">
+  <button class="voice-btn" id="voiceBtn">Hold to speak</button>
+  <p class="hint" id="voiceHint">Headphones on. Hold, then start saying it. It cuts in the moment your voice starts.</p>
+</section>
+<div class="overlay" id="overlay" hidden>
+  <h2>STOP</h2>
+  <p class="sub" style="margin:0">Nothing was saved.</p>
+  <div class="timer" id="timer">90</div>
+  <p class="hint" style="margin-top:0">Breathe. Let it pass.</p>
+  <button class="btn" id="dismiss">I'm okay</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms); }
+/* TYPE */
+const SYMS = ['▚','✦','▓','✕','●','◆','▒','⟡','✷','▪','▞','◈'];
+const sym = () => SYMS[Math.floor(Math.random() * SYMS.length)];
+const readout = $('readout');
+let step = 0, scrambled = 0;
+function append(ch, isScram){
+  const s = document.createElement('span');
+  s.className = 'ch' + (isScram ? ' scram' : '');
+  s.textContent = ch;
+  readout.appendChild(s);
+}
+function typeDigit(d){
+  if (step === 0) {
+    if (d === '0') { append('0', false); step = 1; }
+    else { append(sym(), true); }
+  } else if (step === 1) {
+    if (d === '7') { append('7', false); step = 2; }
+    else { append(sym(), true); step = 0; }
+  } else {
+    append(sym(), true);
+    scrambled++;
+    if (scrambled >= 10) {
+      setTimeout(() => { readout.style.opacity = '0'; }, 400);
+      setTimeout(resetType, 900);
+    }
+  }
+  buzz(8);
+}
+function removeLast(){
+  const last = readout.lastElementChild;
+  if (!last) return;
+  const wasScram = last.classList.contains('scram');
+  last.remove();
+  if (wasScram) scrambled = Math.max(0, scrambled - 1);
+  else step = Math.max(0, step - 1);
+  buzz(6);
+}
+function resetType(){
+  readout.innerHTML = '';
+  readout.style.opacity = '1';
+  step = 0; scrambled = 0;
+}
+const KEYS = ['1','2','3','4','5','6','7','8','9','⌫','0','C'];
+const pad = $('pad');
+KEYS.forEach(k => {
+  const b = document.createElement('button');
+  b.textContent = k;
+  if (k === '⌫' || k === 'C') b.className = 'ghost';
+  b.addEventListener('click', () => {
+    if (k === 'C') resetType();
+    else if (k === '⌫') removeLast();
+    else typeDigit(k);
+  });
+  pad.appendChild(b);
+});
+/* VOICE */
+const voiceBtn = $('voiceBtn'), voiceHint = $('voiceHint');
+let active = false, interrupted = false;
+let audioCtx = null, stream = null, analyser = null, rafId = 0, hits = 0;
+async function startVoice(e){
+  e.preventDefault();
+  if (active) return;
+  active = true; interrupted = false; hits = 0;
+  voiceBtn.classList.add('live');
+  voiceBtn.textContent = 'Listening…';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
+    });
+  } catch (err) {
+    active = false;
+    voiceBtn.classList.remove('live');
+    voiceBtn.textContent = 'Hold to speak';
+    voiceHint.textContent = 'Microphone unavailable. Needs https:// or localhost. Use Type mode.';
+    return;
+  }
+  if (!active) { stream.getTracks().forEach(t => t.stop()); stream = null; return; }
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const src = audioCtx.createMediaStreamSource(stream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  src.connect(analyser);
+  const buf = new Float32Array(analyser.fftSize);
+  const loop = () => {
+    if (!active) return;
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    const rms = Math.sqrt(sum / buf.length);
+    if (rms > 0.022) hits++; else hits = Math.max(0, hits - 1);
+    if (hits >= 3) { triggerInterrupt(); return; }
+    rafId = requestAnimationFrame(loop);
+  };
+  loop();
+}
+function stopVoice(){
+  active = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+  voiceBtn.classList.remove('live');
+  voiceBtn.textContent = 'Hold to speak';
+}
+function playMask(){
+  if (!audioCtx) return;
+  const dur = 1.1, rate = audioCtx.sampleRate;
+  const buffer = audioCtx.createBuffer(1, Math.floor(rate * dur), rate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const src = audioCtx.createBufferSource(); src.buffer = buffer;
+  const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+  const gain = audioCtx.createGain();
+  const now = audioCtx.currentTime;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.30, now + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  src.connect(lp).connect(gain).connect(audioCtx.destination);
+  src.start(now); src.stop(now + dur);
+}
+function triggerInterrupt(){
+  interrupted = true; active = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  playMask();
+  if (navigator.vibrate) navigator.vibrate([90, 50, 90, 50, 150]);
+  voiceBtn.classList.remove('live');
+  voiceBtn.textContent = 'Hold to speak';
+  showOverlay();
+  setTimeout(() => {
+    if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+  }, 1600);
+}
+voiceBtn.addEventListener('pointerdown', e => { voiceBtn.setPointerCapture(e.pointerId); startVoice(e); });
+voiceBtn.addEventListener('pointerup', () => { if (active && !interrupted) stopVoice(); });
+voiceBtn.addEventListener('pointercancel', () => { if (active && !interrupted) stopVoice(); });
+voiceBtn.addEventListener('contextmenu', e => e.preventDefault());
+/* OVERLAY */
+const overlay = $('overlay'), timerEl = $('timer');
+let timerId = null;
+function showOverlay(){
+  overlay.hidden = false;
+  let t = 90; timerEl.textContent = t;
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    t--; timerEl.textContent = Math.max(t, 0);
+    if (t <= 0) { clearInterval(timerId); timerId = null; }
+  }, 1000);
+}
+$('dismiss').addEventListener('click', () => {
+  overlay.hidden = true; clearInterval(timerId); stopVoice();
+});
+/* TABS */
+const tabType = $('tabType'), tabVoice = $('tabVoice');
+const panelType = $('panelType'), panelVoice = $('panelVoice');
+function switchTab(which){
+  const isType = which === 'type';
+  tabType.setAttribute('aria-selected', String(isType));
+  tabVoice.setAttribute('aria-selected', String(!isType));
+  panelType.classList.toggle('active', isType);
+  panelVoice.classList.toggle('active', !isType);
+  if (isType) { stopVoice(); overlay.hidden = true; clearInterval(timerId); }
+  else resetType();
+}
+tabType.addEventListener('click', () => switchTab('type'));
+tabVoice.addEventListener('click', () => switchTab('voice'));
+</script>
+</body>
+</html>
